@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Delay Spread and Coherence Bandwidth – Visual Demonstration</title>
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--tx:#1b2433;--mut:#5d6b82;--bd:#d9e0ec;--grid:#e3e8f1;--blue:#2563eb;--grn:#16a34a;--amb:#d97706;--red:#dc2626}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1520;--card:#18202e;--tx:#e6ebf5;--mut:#9aa8c0;--bd:#2a3548;--grid:#263044;--blue:#60a5fa;--grn:#4ade80;--amb:#fbbf24;--red:#f87171}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{padding:18px 16px 6px;text-align:center}h1{margin:0;font-size:clamp(18px,3vw,26px)}header p{margin:4px 0 0;color:var(--mut)}
+main{max-width:1200px;margin:auto;padding:10px 14px 30px;display:grid;gap:14px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px 14px}
+h2{margin:0 0 8px;font-size:15px}.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px}
+.flow{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;font-size:12px}
+.flow span{background:var(--card);border:1px solid var(--bd);border-radius:20px;padding:3px 10px}.flow i{color:var(--mut);font-style:normal}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px 18px;align-items:end}.ctl label{min-width:0}.ctl select{width:100%;min-width:0;text-overflow:ellipsis}
+label{display:grid;gap:3px;font-weight:600;font-size:13px}label b{color:var(--blue);font-weight:700}
+input[type=range]{width:100%}select,button{font:inherit;padding:6px 8px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--tx)}
+button{cursor:pointer;margin-right:6px}button:hover{border-color:var(--blue)}
+canvas{width:100%;display:block}#c0{height:300px}#c1,#c2,#c3{height:240px}
+.k{display:grid;grid-template-columns:1fr 1fr;gap:10px}.k div{border:1px solid var(--bd);border-radius:10px;padding:8px 10px}
+.k small{display:block;color:var(--mut)}.k b{font-size:18px}
+.v{border-left:6px solid var(--grn);padding:8px 12px;border-radius:8px;background:var(--bg);margin-bottom:8px}.v.amb{border-color:var(--amb)}.v.red{border-color:var(--red)}.v b{font-size:17px}
+table{border-collapse:collapse;width:100%;font-size:12.5px}th,td{padding:4px 6px;border-bottom:1px solid var(--bd);text-align:right}th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
+.sc{overflow-x:auto}code{font-family:ui-monospace,Consolas,monospace;font-size:12.5px}.calc{line-height:1.8}.note{color:var(--mut);font-size:12px;margin:4px 0 0}
+</style></head><body>
+<header><h1>Visual Demonstration of Delay Spread and Coherence Bandwidth</h1>
+<p>Wireless Communication Project · Jishu Chatterjee (EE26M202) · Nithin Vakiti (EE26M210)</p></header>
+<main>
+<div class="flow"><span>User inputs</span><i>→</i><span>Multipath channel model</span><i>→</i><span>Propagation visualization</span><i>→</i><span>PDP</span><i>→</i><span>Delay parameters</span><i>→</i><span>Coherence bandwidth</span><i>→</i><span>Channel behaviour</span></div>
+<section class="card"><div class="ctl">
+<label>TX–RX distance d: <b id="dv"></b><input type="range" id="d" min="0" max="100" value="50"></label>
+<label>Number of paths N: <b id="nv"></b><input type="range" id="n" min="1" max="10" value="2"></label>
+<label>Environment<select id="env"><option value="indoor">Indoor (reflectors close to the link)</option><option value="urban" selected>Urban (moderate lateral offset)</option><option value="hilly">Hilly (distant reflectors)</option></select></label>
+<label>Carrier frequency<select id="fc"><option value="900">900 MHz</option><option value="2400" selected>2.4 GHz</option><option value="3500">3.5 GHz</option></select></label>
+<label>Signal bandwidth B<select id="bw"><option value="30">30 kHz</option><option value="200">200 kHz</option><option value="1000" selected>1 MHz</option><option value="5000">5 MHz</option><option value="20000">20 MHz</option><option value="100000">100 MHz</option></select></label>
+<div><button id="rb">Re-randomize reflectors</button><button id="pb">Pause</button></div></div></section>
+<section class="card"><h2>Multipath propagation</h2><canvas id="c0"></canvas>
+<p class="note">A pulse leaves TX at t = 0. Each copy travels its own path length at the speed of light, so the copies reach RX at different instants.</p></section>
+<div class="row">
+<section class="card"><h2>Power delay profile (PDP)</h2><canvas id="c1"></canvas><p class="note">Shaded band: mean excess delay ± RMS delay spread. Each sample is labelled (delay in ns, power in dB), rounded to integers. Hollow markers are paths below −40 dB. Blue numbers on the x-axis are the sampled delay points, including the mean excess delay τ̄ (dashed line).</p></section>
+<section class="card"><h2>Delay parameters and coherence bandwidth</h2><div class="k" id="kp"></div></section></div>
+<section class="card"><h2>PDP sampling points – all environments</h2><div class="row" id="st" style="grid-template-columns:repeat(auto-fit,minmax(230px,1fr))"></div></section>
+<section class="card"><h2>Standard formulas</h2>
+<svg viewBox="0 0 900 320" style="width:100%;max-width:900px;display:block;margin:auto" font-family="Georgia,'Times New Roman',serif" fill="currentColor" role="img" aria-label="Formulas for mean excess delay, RMS delay spread and coherence bandwidth">
+<g stroke="currentColor" stroke-width="1.5"><line x1="395" y1="64" x2="555" y2="64"/><line x1="330" y1="178" x2="490" y2="178"/></g>
+<g font-size="15" font-family="system-ui,sans-serif" font-weight="700" fill="#2563eb"><text x="20" y="68">Mean excess delay</text><text x="20" y="182">RMS delay spread</text><text x="20" y="300">Coherence bandwidth</text></g>
+<g font-size="26" font-style="italic">
+<text x="330" y="72"><tspan text-decoration="overline">τ</tspan> =</text><text x="475" y="52" text-anchor="middle" font-style="normal">Σₖ P(τₖ) τₖ</text><text x="475" y="92" text-anchor="middle" font-style="normal">Σₖ P(τₖ)</text>
+<text x="215" y="186"><tspan text-decoration="overline">τ²</tspan> =</text><text x="410" y="166" text-anchor="middle" font-style="normal">Σₖ P(τₖ) τₖ²</text><text x="410" y="206" text-anchor="middle" font-style="normal">Σₖ P(τₖ)</text>
+<text x="530" y="186">στ = √( <tspan text-decoration="overline">τ²</tspan> − (<tspan text-decoration="overline">τ</tspan>)² )</text>
+<text x="330" y="300">Bc ≈ 1 / (5 στ)</text></g>
+<g font-size="14" font-family="system-ui,sans-serif" fill="#5d6b82"><text x="600" y="300">for 50 % frequency correlation</text></g></svg>
+<div class="calc" style="margin-top:8px"><b>RMS delay spread (στ) – simple definition:</b> the power-weighted standard deviation of the arrival times of the multipath copies about their mean excess delay. It tells how much the echoes smear a transmitted pulse in time: a small στ means the echoes arrive close together, a large στ means they are spread widely and cause inter-symbol interference.<br><b>Symbols:</b> P(τₖ) = power of the k-th path, τₖ = its excess delay (arrival time minus the direct-path time), τ̄ = mean excess delay, <span style="text-decoration:overline">τ²</span> = power-weighted mean of τₖ².<br><b>Steps:</b> (1) find τ̄; (2) find <span style="text-decoration:overline">τ²</span>; (3) στ = √(<span style="text-decoration:overline">τ²</span> − τ̄²); (4) Bc ≈ 1/(5στ) for 50 % correlation.</div></section>
+<div class="row">
+<section class="card"><h2>Channel frequency response |H(f)|²</h2><canvas id="c2"></canvas><p class="note">Grey numbers: x-axis scale; blue numbers: sampled points. Amber band: signal bandwidth B, drawn on the positive frequency axis starting at 0. Sample points marked on the axis: 0, B, the peak and the valley (frequency in whole kHz, level in whole dB). Bc is measured as the frequency spacing from the spectrum peak (green dot) to its nearest valley (red dot).</p></section>
+<section class="card"><h2>Frequency correlation ρ(Δf)</h2><canvas id="c3"></canvas><p class="note">Grey numbers: x-axis scale; blue numbers: sampled points. Solid blue: ρ computed from the PDP. Red dashed: model ρ = exp[−(Δf/Bc)²] using the measured Bc. Dots mark Bc (peak → valley), B, and the Δf where the computed ρ first falls to 0.5.</p></section></div>
+<div class="row">
+<section class="card"><h2>Channel behaviour</h2><div id="vd"></div></section>
+<section class="card"><h2>Path table</h2><div class="sc"><table id="tb"></table></div></section></div>
+<section class="card"><h2>Live calculation</h2><div class="calc" id="calc"></div></section>
+</main>
+<script>
+const $=i=>document.getElementById(i),C=3e8;
+const ENV={indoor:{k:.3},urban:{k:.8},hilly:{k:2}};
+const PAL=['#dc2626','#16a34a','#d97706','#7c3aed','#0891b2','#db2777','#65a30d','#ea580c','#4f46e5'];
+let seed=11,paused=false,phase=0,last=0,M;
+const col=n=>getComputedStyle(document.documentElement).getPropertyValue('--'+n).trim();
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const fT=s=>Math.abs(s)<1e-6?(s*1e9).toFixed(1)+' ns':Math.abs(s)<1e-3?(s*1e6).toFixed(3)+' µs':(s*1e3).toFixed(3)+' ms';
+const fF=h=>!isFinite(h)?'∞':h>=1e9?(h/1e9).toFixed(2)+' GHz':h>=1e6?(h/1e6).toFixed(2)+' MHz':h>=1e3?(h/1e3).toFixed(1)+' kHz':h.toFixed(0)+' Hz';
+const tk=(mx,n,f)=>Array.from({length:n+1},(_,i)=>[i/n,f(mx*i/n)]);
+function model(ek){
+ const d=Math.max(+$('d').value,1),N=+$('n').value,E=ENV[ek||$('env').value],fc=+$('fc').value*1e6,B=+$('bw').value*1e3,r=rng(seed);
+ const P=[{type:'Direct',L:d,x:0,y:0,p:1}];
+ for(let i=1;i<N;i++){const x=(r()*1.6-.3)*d,y=(r()<.5?-1:1)*(.15+.85*r())*E.k*d,g=.3+.6*r(),o0=r()<.6?'b':'t',kk=ek||$('env').value,o=kk=='hilly'?(o0=='b'?'h':i%2?'t':'s'):kk=='indoor'?'w':o0,L=Math.hypot(x,y)+Math.hypot(d-x,y);
+  P.push({type:'Reflected',x,y,o,L,p:Math.pow(d/L,2)*g*g})}
+ P.sort((a,b)=>a.L-b.L);
+ P.forEach(p=>{p.tau=p.L/C;p.ex=(p.L-d)/C;p.db=10*Math.log10(p.p)});
+ const SP=P.reduce((a,p)=>a+p.p,0),mean=P.reduce((a,p)=>a+p.p*p.ex,0)/SP,
+ rms=Math.sqrt(Math.max(0,P.reduce((a,p)=>a+p.p*(p.ex-mean)**2,0)/SP)),mx=Math.max(...P.map(p=>p.ex));
+ return{d,N,E,fc,B,P,SP,mean,rms,mx,BcA:rms>1e-15?1/(5*rms):Infinity,pl:20*Math.log10(4*Math.PI*d*fc/C)}}
+function Hdb(df){let re=0,im=0;M.P.forEach(p=>{const a=Math.sqrt(p.p)*(p.type=='Direct'?1:-1),f=-2*Math.PI*(M.fc+df)*p.tau;re+=a*Math.cos(f);im+=a*Math.sin(f)});return 10*Math.log10((re*re+im*im)/M.SP+1e-12)}
+function rho(df){let re=0,im=0;M.P.forEach(p=>{const f=-2*Math.PI*df*p.ex;re+=p.p*Math.cos(f);im+=p.p*Math.sin(f)});return Math.hypot(re,im)/M.SP}
+function setup(cv){const r=cv.getBoundingClientRect(),k=devicePixelRatio||1;cv.width=r.width*k;cv.height=r.height*k;const g=cv.getContext('2d');g.setTransform(k,0,0,k,0,0);g.lineWidth=1;return[g,r.width,r.height]}
+function frame(g,w,h,xl,yl,xt,yt){const L=48,T=12,pw=w-L-14,ph=h-T-60;g.font='11px system-ui';g.strokeStyle=col('grid');g.fillStyle=col('mut');
+ g.textAlign='right';yt.forEach(([f,s])=>{const y=T+ph*f;g.beginPath();g.moveTo(L,y);g.lineTo(L+pw,y);g.stroke();g.fillText(s,L-5,y+4)});
+ g.textAlign='center';xt.forEach(([f,s])=>{const x=L+pw*f;g.beginPath();g.moveTo(x,T);g.lineTo(x,T+ph);g.stroke();g.fillText(s,x,T+ph+14)});
+ g.fillText(xl,L+pw/2,h-4);g.save();g.translate(11,T+ph/2);g.rotate(-Math.PI/2);g.fillText(yl,0,0);g.restore();
+ g.strokeStyle=col('mut');g.strokeRect(L,T,pw,ph);return{L,T,pw,ph}}
+function dPDP(){const[g,w,h]=setup($('c1')),raw=Math.max(M.mx*1e9*1.25,10),st=Math.ceil(raw/5),Mn=st*5,
+ A=frame(g,w,h,'Sampled excess delay (ns)','Relative power (dB)',[],[0,1,2,3,4].map(k=>[k/4,-10*k])),X=t=>A.L+A.pw*t/Mn;
+ const mn=M.mean*1e9,rs=M.rms*1e9;
+ g.font='10px system-ui';g.textAlign='center';[...new Set([...M.P.map(p=>Math.round(p.ex*1e9)),Math.round(mn)])].sort((a,b)=>a-b).forEach((v,i)=>{const x=X(v);g.strokeStyle=col('grid');g.beginPath();g.moveTo(x,A.T);g.lineTo(x,A.T+A.ph);g.stroke();g.fillStyle=col('blue');g.fillText(v,x,A.T+A.ph+14+(i%2)*11)});
+ if(rs>0){g.fillStyle=col('blue')+'22';const a=X(Math.max(0,mn-rs)),b=X(mn+rs);g.fillRect(a,A.T,b-a,A.ph)}
+ g.strokeStyle=col('blue');g.setLineDash([5,4]);g.beginPath();g.moveTo(X(mn),A.T);g.lineTo(X(mn),A.T+A.ph);g.stroke();g.setLineDash([]);
+ g.fillStyle=col('blue');g.textAlign='left';g.font='11px system-ui';g.fillText('τ̄ = '+Math.round(mn)+' ns',A.L+6,A.T+14);
+ M.P.forEach((p,i)=>{const y=A.T+A.ph*Math.min(-p.db,40)/40,x=X(p.ex*1e9),c=i?PAL[(i-1)%9]:col('blue');g.strokeStyle=g.fillStyle=c;g.lineWidth=2.5;
+  g.beginPath();g.moveTo(x,A.T+A.ph);g.lineTo(x,y);g.stroke();g.lineWidth=1.5;g.beginPath();g.arc(x,y,4,0,7);p.db<-40?g.stroke():g.fill();
+  g.font='10px system-ui';g.textAlign=x>A.L+A.pw-60?'right':'left';g.fillText(Math.round(p.ex*1e9)+' ns, '+Math.round(p.db)+' dB',x+(g.textAlign=='left'?6:-6),y-6-(i%2)*11)})}
+const span=()=>isFinite(M.BcA)?Math.max(3*M.B,Math.min(6*M.BcA,40*M.B)):3*M.B;
+function dFR(){const[g,w,h]=setup($('c2')),S=span(),
+ A=frame(g,w,h,'Sampled frequency offset Δf (kHz)','|H(f)|² (dB)',tk(S,4,v=>Math.round(v/1e3)),[0,1,2,3,4].map(k=>[k/4,10-10*k]));
+ const kz=v=>Math.round(v/1e3);
+ g.font='10px system-ui';g.textAlign='center';[...new Set([0,M.B<=S?M.B:null,M.pk,M.vl].filter(v=>v!=null&&v!==undefined).map(kz))].sort((a,b)=>a-b).forEach((v,i)=>{const x=A.L+A.pw*v*1e3/S;g.strokeStyle=col('grid');g.beginPath();g.moveTo(x,A.T);g.lineTo(x,A.T+A.ph);g.stroke();g.fillStyle=col('blue');g.fillText(v,x,A.T+A.ph+28+(i%2)*11)});
+ const bw=A.pw*Math.min(1,M.B/S);g.fillStyle=col('amb')+'33';g.fillRect(A.L,A.T,bw,A.ph);g.fillStyle=col('amb');g.font='11px system-ui';g.textAlign='left';g.fillText('B = '+kz(M.B)+' kHz',A.L+4,A.T+12);
+ g.strokeStyle=col('blue');g.lineWidth=2;g.beginPath();
+ for(let i=0;i<=300;i++){const db=Math.max(-30,Math.min(10,Hdb(S*i/300)));const x=A.L+A.pw*i/300,y=A.T+A.ph*(10-db)/40;i?g.lineTo(x,y):g.moveTo(x,y)}g.stroke();
+ if(M.pk!==null){const X=f=>A.L+A.pw*f/S,Y=d=>A.T+A.ph*(10-Math.max(-30,Math.min(10,d)))/40,xp=X(M.pk),xv=X(M.vl),yp=Y(M.pH),yv=Y(M.vH),yb=A.T+A.ph-16;
+  g.strokeStyle=col('mut');g.lineWidth=1;g.setLineDash([3,3]);g.beginPath();g.moveTo(xp,yp);g.lineTo(xp,yb);g.moveTo(xv,yv);g.lineTo(xv,yb);g.stroke();g.setLineDash([]);
+  g.strokeStyle=g.fillStyle=col('grn');g.lineWidth=3;g.beginPath();g.moveTo(xp,yb);g.lineTo(xv,yb);g.stroke();
+  g.font='11px system-ui';g.textAlign='center';g.fillText('Bc = '+kz(M.Bc)+' kHz (peak → valley)',(xp+xv)/2,yb-6);
+  g.fillStyle=col('grn');g.beginPath();g.arc(xp,yp,5,0,7);g.fill();g.fillText('peak: '+kz(M.pk)+' kHz, '+Math.round(M.pH)+' dB',Math.min(Math.max(xp,A.L+60),A.L+A.pw-60),yp-8);
+  g.fillStyle=col('red');g.beginPath();g.arc(xv,yv,5,0,7);g.fill();g.fillText('valley: '+kz(M.vl)+' kHz, '+Math.round(M.vH)+' dB',Math.min(Math.max(xv,A.L+60),A.L+A.pw-60),Math.min(yv+16,A.T+A.ph-4))}}
+function dCor(){const[g,w,h]=setup($('c3')),S=isFinite(M.Bc)?Math.max(3*M.Bc,1.5*M.B):3*M.B,
+ A=frame(g,w,h,'Sampled frequency separation Δf (kHz)','Correlation ρ',tk(S,4,v=>Math.round(v/1e3)),[0,1,2,3,4].map(k=>[k/4,(1-k/4).toFixed(2)])),X=f=>A.L+A.pw*f/S,Y=r=>A.T+A.ph*(1-r),kz=v=>Math.round(v/1e3);
+ let b5=null;for(let i=1;i<=600;i++){const f=S*i/600;if(rho(f)<=.5){b5=f;break}}
+ const pts=[[0,null,''],[M.Bc,'grn','Bc (peak→valley)'],[M.B,'amb','B'],[b5,'red','Δf at ρ = 0.5']].filter(p=>p[0]!==null&&isFinite(p[0])&&p[0]<=S);
+ g.font='10px system-ui';g.textAlign='center';[...new Set(pts.map(p=>kz(p[0])))].sort((a,b)=>a-b).forEach((k,i)=>{const x=X(k*1e3);g.strokeStyle=col('grid');g.beginPath();g.moveTo(x,A.T);g.lineTo(x,A.T+A.ph);g.stroke();g.fillStyle=col('blue');g.fillText(k,x,A.T+A.ph+28+(i%2)*11)});
+ g.strokeStyle=col('mut');g.setLineDash([2,3]);g.beginPath();g.moveTo(A.L,Y(.5));g.lineTo(A.L+A.pw,Y(.5));g.stroke();g.setLineDash([]);
+ g.strokeStyle=col('blue');g.lineWidth=2;g.beginPath();for(let i=0;i<=200;i++){const f=S*i/200,r=rho(f);i?g.lineTo(X(f),Y(r)):g.moveTo(X(f),Y(r))}g.stroke();
+ if(isFinite(M.Bc)){g.strokeStyle=col('red');g.setLineDash([6,4]);g.beginPath();for(let i=0;i<=200;i++){const f=S*i/200,r=Math.exp(-((f/M.Bc)**2));i?g.lineTo(X(f),Y(r)):g.moveTo(X(f),Y(r))}g.stroke();g.setLineDash([])}
+ pts.forEach(([f,c,t],k)=>{if(!c)return;const x=X(f),r=rho(f);g.strokeStyle=g.fillStyle=col(c);g.lineWidth=1;g.setLineDash([4,3]);g.beginPath();g.moveTo(x,A.T);g.lineTo(x,A.T+A.ph);g.stroke();g.setLineDash([]);g.beginPath();g.arc(x,Y(r),5,0,7);g.fill();
+  g.font='11px system-ui';g.textAlign=x>A.L+A.pw-150?'right':'left';g.fillText(t+' = '+kz(f)+' kHz, ρ = '+r.toFixed(2),x+(g.textAlign=='left'?6:-6),A.T+12+(k-1)*13)})}
+function sky(g,w,gy){const q=g.createLinearGradient(0,0,0,gy);q.addColorStop(0,'rgba(56,189,248,.30)');q.addColorStop(1,'rgba(186,230,253,.06)');g.fillStyle=q;g.fillRect(0,0,w,gy);
+ g.fillStyle='rgba(255,255,255,.5)';[[.15,34],[.45,26],[.7,40]].forEach(([a,y])=>{[0,16,-16].forEach((o,i)=>{g.beginPath();g.ellipse(w*a+o,y+(i?4:0),24-i*3,10,0,0,7);g.fill()})})}
+function bg(g,w,h,e){const gy=h*.86;g.save();
+ if(e=='indoor'){g.fillStyle='rgba(148,163,184,.16)';g.fillRect(0,0,w,gy);g.fillStyle='rgba(148,163,184,.4)';g.fillRect(0,0,w,12);g.fillStyle='rgba(161,98,7,.3)';g.fillRect(0,gy,w,h-gy);
+  g.fillStyle='rgba(56,189,248,.25)';for(let i=1;i<5;i++)g.fillRect(w*i/5-26,26,52,46);g.fillStyle='rgba(120,80,40,.35)';g.fillRect(w-62,gy-84,36,84);g.fillRect(w*.42,gy-26,w*.16,8);g.fillRect(w*.43,gy-18,5,18);g.fillRect(w*.57-5,gy-18,5,18)}
+ else if(e=='urban'){sky(g,w,gy);const n=14,bw=w/n;
+  for(let i=0;i<n;i++){const bh=h*(.22+.4*Math.abs(Math.sin(i*12.9)));g.fillStyle='rgba(100,116,139,.35)';g.fillRect(i*bw+2,gy-bh,bw-4,bh);g.fillStyle='rgba(250,204,21,.4)';for(let y=gy-bh+8;y<gy-10;y+=14)for(let x=i*bw+8;x<(i+1)*bw-10;x+=12)g.fillRect(x,y,5,6)}
+  g.fillStyle='rgba(71,85,105,.45)';g.fillRect(0,gy,w,h-gy);g.strokeStyle='rgba(250,250,250,.6)';g.setLineDash([12,10]);g.beginPath();g.moveTo(0,gy+(h-gy)/2);g.lineTo(w,gy+(h-gy)/2);g.stroke()}
+ else{sky(g,w,gy);g.fillStyle='rgba(250,204,21,.45)';g.beginPath();g.arc(w*.85,38,16,0,7);g.fill();
+  [[.30,.14,3,'rgba(100,116,139,.30)'],[.18,.10,5,'rgba(34,197,94,.30)']].forEach(([b,a,f,c])=>{g.fillStyle=c;g.beginPath();g.moveTo(0,gy);for(let x=0;x<=w;x+=6)g.lineTo(x,gy-h*b-Math.sin(x/w*f+1)*h*a);g.lineTo(w,gy);g.fill()});
+  g.fillStyle='rgba(21,128,61,.45)';for(let i=0;i<10;i++){const x=w*(i+.5)/10,y=gy-4;g.beginPath();g.moveTo(x-9,y);g.lineTo(x,y-26);g.lineTo(x+9,y);g.fill()}
+  g.fillStyle='rgba(34,197,94,.25)';g.fillRect(0,gy,w,h-gy)}
+ g.fillStyle=col('mut');g.font='bold 12px system-ui';g.textAlign='right';g.fillText({indoor:'Indoor',urban:'Urban',hilly:'Hilly'}[e]+' environment',w-10,h-4);g.restore()}
+function measure(){const S=span(),n=1200,f=i=>S*i/n,H=[];for(let i=0;i<=n;i++)H.push(Hdb(f(i)));let ip=0;H.forEach((v,i)=>{if(v>H[ip])ip=i});
+ const walk=s=>{let i=ip;while(i+s>=0&&i+s<=n&&H[i+s]<=H[i])i+=s;return(i>0&&i<n&&i!==ip&&H[ip]-H[i]>.5)?i:-1};
+ const c=[walk(-1),walk(1)].filter(i=>i>=0).sort((x,y)=>Math.abs(x-ip)-Math.abs(y-ip))[0];
+ if(c===undefined){M.pk=null;return M.BcA}M.pk=f(ip);M.vl=f(c);M.pH=H[ip];M.vH=H[c];return Math.abs(M.vl-M.pk)}
+function tables(){const nm={indoor:'Indoor',urban:'Urban',hilly:'Hilly'};
+ $('st').innerHTML=['indoor','urban','hilly'].map(e=>{const m=model(e);return `<div class="sc"><b>${nm[e]}${e==$('env').value?' (selected)':''}</b><table><tr><th>#</th><th>Delay (ns)</th><th>Power (dB)</th></tr>${m.P.map((p,i)=>`<tr><td>${i+1}</td><td>${Math.round(p.ex*1e9)}</td><td>${Math.round(p.db)}</td></tr>`).join('')}</table><p class="note">τ̄ = ${Math.round(m.mean*1e9)} ns · στ = ${Math.round(m.rms*1e9)} ns · Bc ≈ ${fF(m.BcA)}</p></div>`}).join('')}
+function dProp(){const[g,w,h]=setup($('c0')),x0=64,x1=w-64,cy=h*.5,ym=Math.max(...M.P.map(p=>Math.abs(p.y)),1),ky=h*.34/ym;
+ bg(g,w,h,$('env').value);
+ const pts=M.P.map(p=>p.type=='Direct'?null:[Math.min(x1-24,Math.max(x0+24,x0+p.x/M.d*(x1-x0))),cy+p.y*ky]);
+ M.P.forEach((p,i)=>{const s=pts[i];if(!s)return;const c=PAL[(i-1)%9];g.strokeStyle=c;g.lineWidth=1+2*Math.sqrt(p.p);g.setLineDash([6,4]);g.beginPath();g.moveTo(x0,cy);g.lineTo(s[0],s[1]);g.lineTo(x1,cy);g.stroke();g.setLineDash([]);
+  g.lineWidth=1.5;if(p.o=='h'){g.fillStyle='rgba(120,113,108,.6)';g.beginPath();g.moveTo(s[0]-38,s[1]+24);g.quadraticCurveTo(s[0],s[1]-24,s[0]+38,s[1]+24);g.closePath();g.fill();g.stroke()}else if(p.o=='s'){g.fillStyle='rgba(161,138,110,.65)';g.beginPath();g.ellipse(s[0],s[1],26,7,0,0,7);g.fill();g.stroke()}else if(p.o=='w'){g.fillStyle='rgba(148,163,184,.55)';g.fillRect(s[0]-6,s[1]-22,12,44);g.strokeRect(s[0]-6,s[1]-22,12,44)}else if(p.o=='b'){g.fillStyle=col('mut')+'55';g.fillRect(s[0]-12,s[1]-18,24,36);g.strokeRect(s[0]-12,s[1]-18,24,36);g.fillStyle=c;for(let a=0;a<2;a++)for(let b=0;b<3;b++)g.fillRect(s[0]-8+a*10,s[1]-13+b*10,5,5)}
+  else{g.fillStyle=col('mut');g.fillRect(s[0]-2,s[1],4,14);g.fillStyle=col('grn')+'99';g.beginPath();g.arc(s[0],s[1]-4,13,0,7);g.fill();g.stroke()}});
+ g.strokeStyle=col('blue');g.lineWidth=2.5;g.beginPath();g.moveTo(x0,cy);g.lineTo(x1,cy);g.stroke();
+ [x0,x1].forEach((x,k)=>{g.strokeStyle=col('tx');g.lineWidth=2;g.beginPath();if(!k){g.moveTo(x-14,cy+32);g.lineTo(x,cy-30);g.lineTo(x+14,cy+32)}else{g.moveTo(x,cy+32);g.lineTo(x,cy-24)}g.stroke();
+  [8,15,22].forEach(r=>{g.beginPath();g.arc(x,k?cy-24:cy-30,r,Math.PI*1.2,Math.PI*1.8);g.stroke()});g.fillStyle=col('tx');g.font='bold 13px system-ui';g.textAlign='center';g.fillText(k?'RX':'TX',x,cy+50)});
+ const ya=h-16;g.strokeStyle=g.fillStyle=col('mut');g.lineWidth=1;g.beginPath();g.moveTo(x0,ya);g.lineTo(x1,ya);g.moveTo(x0,ya-5);g.lineTo(x0,ya+5);g.moveTo(x1,ya-5);g.lineTo(x1,ya+5);g.stroke();g.font='12px system-ui';g.fillText('Distance d = '+$('d').value+' m',w/2,ya-5);
+ const tE=M.P[M.P.length-1].tau*1.3,Ts=phase*tE;
+ M.P.forEach((p,i)=>{const f=Math.min(1,Ts/p.tau),s=pts[i],c=i?PAL[(i-1)%9]:col('blue');let X,Y;
+  if(!s){X=x0+f*(x1-x0);Y=cy}else{const a=Math.hypot(p.x,p.y)/p.L;if(f<a){X=x0+(s[0]-x0)*f/a;Y=cy+(s[1]-cy)*f/a}else{const q=(f-a)/(1-a);X=s[0]+(x1-s[0])*q;Y=s[1]+(cy-s[1])*q}}
+  g.fillStyle=g.strokeStyle=c;if(f<1){g.beginPath();g.arc(X,Y,5,0,7);g.fill()}else{const ag=(Ts-p.tau)/(.15*tE);if(ag<1){g.globalAlpha=1-ag;g.lineWidth=2;g.beginPath();g.arc(x1,cy-24,6+24*ag*Math.sqrt(p.p),0,7);g.stroke();g.globalAlpha=1}}});
+ g.fillStyle=col('tx');g.textAlign='left';g.font='12px system-ui';g.fillText('t = '+fT(Ts),10,18);g.fillStyle=col('blue');g.fillText('━ direct',10,34);g.fillStyle=col('red');g.fillText('╌ reflected / scattered',10,50)}
+function verdict(){const r=M.B/M.Bc,Ts=1/M.B,q=M.rms/Ts;let c='',t,s;
+ if(!isFinite(M.Bc)){t='Flat fading';s='Single path: no time dispersion, so Bc → ∞.'}
+ else if(r<.1)t='Flat fading',s='B ≪ Bc: all frequency components see nearly the same gain and phase.';
+ else if(r<1)c='amb',t='Transitional (approaching selective)',s='B is a sizeable fraction of Bc: mild frequency selectivity begins.';
+ else c='red',t='Frequency-selective fading',s='B ≳ Bc: different frequency components suffer different attenuation and phase shift.';
+ $('vd').innerHTML=`<div class="v ${c}"><b>${t}</b><br>${s}</div><div class="calc">Signal bandwidth B = <b>${fF(M.B)}</b> &nbsp;|&nbsp; Bc = <b>${fF(M.Bc)}</b><br>B / Bc = <b>${isFinite(r)?r.toFixed(r<10?3:1):'0'}</b> &nbsp;|&nbsp; symbol period Ts ≈ 1/B = <b>${fT(Ts)}</b><br>στ / Ts = <b>${q.toFixed(3)}</b> → ${q>.1?'<b>significant inter-symbol interference</b> expected without equalization':'ISI is negligible'}<br>Direct-path free-space loss at ${fF(M.fc)}: <b>${M.pl.toFixed(1)} dB</b></div>`}
+const OV=t=>`<span style="text-decoration:overline">${t}</span>`;
+function update(){M=model();M.Bc=measure();$('dv').textContent=$('d').value+' m'+(+$('d').value<1?' (computed as 1 m)':'');$('nv').textContent=$('n').value;
+ const k=(a,b)=>`<div><small>${a}</small><b>${b}</b></div>`;
+ $('kp').innerHTML=k('Mean excess delay '+OV('τ'),fT(M.mean))+k('RMS delay spread στ',fT(M.rms))+k('Max excess delay τmax',fT(M.mx))+k('Bc (peak→valley, spectrum)',fF(M.Bc))+k('Bc ≈ 1/(5στ) (formula)',fF(M.BcA));
+ $('tb').innerHTML='<tr><th>#</th><th>Type</th><th>Length (m)</th><th>Delay</th><th>Excess</th><th>Power (dB)</th></tr>'+M.P.map((p,i)=>`<tr><td>${i+1}</td><td>${p.type}${p.o?(p.o=='b'?' (building)':p.o=='h'?' (hill)':p.o=='s'?' (ground surface)':p.o=='w'?' (wall)':' (tree)'):''}</td><td>${p.L.toFixed(1)}</td><td>${fT(p.tau)}</td><td>${fT(p.ex)}</td><td>${p.db.toFixed(1)}</td></tr>`).join('');
+ $('calc').innerHTML=`${OV('τ')} = Σₖ P(τₖ) τₖ / Σₖ P(τₖ) = <code>${fT(M.mean)}</code><br>${OV('τ²')} = Σₖ P(τₖ) τₖ² / Σₖ P(τₖ) = <code>${Math.round(M.P.reduce((a,p)=>a+p.p*p.ex*p.ex,0)/M.SP*1e18)} ns²</code><br>στ = √( ${OV('τ²')} − (${OV('τ')})² ) = <code>${fT(M.rms)}</code><br>Bc ≈ 1 / (5 στ) = 1 / (5 × ${fT(M.rms)}) = <code>${fF(M.BcA)}</code> (50 % correlation)<br>Bc (peak → valley) = |f<sub>valley</sub> − f<sub>peak</sub>| = <code>${fF(M.Bc)}</code> (measured on the spectrum)`;
+ verdict();tables();draw()}
+function draw(){dPDP();dFR();dCor();dProp()}
+function loop(ts){const dt=Math.min(ts-last,100);last=ts;if(!paused)phase=(phase+dt/5000)%1;dProp();requestAnimationFrame(loop)}
+['d','n','env','fc','bw'].forEach(i=>$(i).addEventListener('input',update));
+$('rb').onclick=()=>{seed=Math.floor(Math.random()*1e6);update()};
+$('pb').onclick=e=>{paused=!paused;e.target.textContent=paused?'Play':'Pause'};
+addEventListener('resize',draw);update();requestAnimationFrame(t=>{last=t;loop(t)});
+</script></body></html>
